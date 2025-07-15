@@ -1,102 +1,180 @@
-import Image from "next/image";
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { QrCode, BarChart3, Palette, Zap, Shield, Globe } from 'lucide-react';
 
-export default function Home() {
+export default function HomePage() {
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+      {/* Header */}
+      <header className="border-b bg-white/80 backdrop-blur-sm">
+        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <QrCode className="h-8 w-8 text-blue-600" />
+            <span className="text-2xl font-bold text-gray-900">QRWise</span>
+          </div>
+          <div className="flex items-center space-x-4">
+            <Link href="/login">
+              <Button variant="ghost">Entrar</Button>
+            </Link>
+            <Link href="/register">
+              <Button>Começar Grátis</Button>
+            </Link>
+          </div>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+      </header>
+
+      {/* Hero Section */}
+      <section className="container mx-auto px-4 py-20 text-center">
+        <h1 className="text-5xl font-bold text-gray-900 mb-6">
+          QR Codes Inteligentes para
+          <span className="text-blue-600"> Negócios Modernos</span>
+        </h1>
+        <p className="text-xl text-gray-600 mb-8 max-w-2xl mx-auto">
+          Crie QR codes personalizados com analytics avançados. Ideal para empresas, 
+          eventos e marketing digital. Comece grátis hoje mesmo.
+        </p>
+        <div className="flex items-center justify-center space-x-4">
+          <Link href="/register">
+            <Button size="lg" className="text-lg px-8 py-3">
+              Criar QR Code Grátis
+            </Button>
+          </Link>
+          <Link href="#features">
+            <Button variant="outline" size="lg" className="text-lg px-8 py-3">
+              Ver Recursos
+            </Button>
+          </Link>
+        </div>
+      </section>
+
+      {/* Features Section */}
+      <section id="features" className="container mx-auto px-4 py-20">
+        <h2 className="text-3xl font-bold text-center text-gray-900 mb-12">
+          Recursos Poderosos
+        </h2>
+        <div className="grid md:grid-cols-3 gap-8">
+          <Card>
+            <CardHeader>
+              <BarChart3 className="h-12 w-12 text-blue-600 mb-4" />
+              <CardTitle>Analytics Avançados</CardTitle>
+              <CardDescription>
+                Acompanhe cliques, localização, dispositivos e muito mais
+              </CardDescription>
+            </CardHeader>
+          </Card>
+          
+          <Card>
+            <CardHeader>
+              <Palette className="h-12 w-12 text-green-600 mb-4" />
+              <CardTitle>Personalização Total</CardTitle>
+              <CardDescription>
+                Cores customizadas, logos e estilos únicos para sua marca
+              </CardDescription>
+            </CardHeader>
+          </Card>
+          
+          <Card>
+            <CardHeader>
+              <Zap className="h-12 w-12 text-purple-600 mb-4" />
+              <CardTitle>QR Dinâmicos</CardTitle>
+              <CardDescription>
+                Edite o destino do link sem gerar um novo QR code
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
+      </section>
+
+      {/* Pricing Section */}
+      <section className="container mx-auto px-4 py-20">
+        <h2 className="text-3xl font-bold text-center text-gray-900 mb-12">
+          Planos Simples e Transparentes
+        </h2>
+        <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+          {/* Free Plan */}
+          <Card className="relative">
+            <CardHeader>
+              <CardTitle className="text-xl">Gratuito</CardTitle>
+              <div className="text-3xl font-bold">R$ 0</div>
+              <CardDescription>Perfeito para começar</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-3">
+                <li className="flex items-center">
+                  <Shield className="h-4 w-4 text-green-600 mr-2" />
+                  5 QR codes por mês
+                </li>
+                <li className="flex items-center">
+                  <BarChart3 className="h-4 w-4 text-green-600 mr-2" />
+                  Analytics básicos
+                </li>
+                <li className="flex items-center">
+                  <Globe className="h-4 w-4 text-green-600 mr-2" />
+                  Cores padrão
+                </li>
+              </ul>
+              <Button className="w-full mt-6" variant="outline">
+                Começar Grátis
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Pro Plan */}
+          <Card className="relative border-blue-500">
+            <Badge className="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-blue-500">
+              Mais Popular
+            </Badge>
+            <CardHeader>
+              <CardTitle className="text-xl">Pro</CardTitle>
+              <div className="text-3xl font-bold">R$ 29</div>
+              <CardDescription>Por mês</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-3">
+                <li className="flex items-center">
+                  <Shield className="h-4 w-4 text-green-600 mr-2" />
+                  100 QR codes por mês
+                </li>
+                <li className="flex items-center">
+                  <BarChart3 className="h-4 w-4 text-green-600 mr-2" />
+                  Analytics avançados
+                </li>
+                <li className="flex items-center">
+                  <Palette className="h-4 w-4 text-green-600 mr-2" />
+                  Personalização total
+                </li>
+                <li className="flex items-center">
+                  <Zap className="h-4 w-4 text-green-600 mr-2" />
+                  QR dinâmicos
+                </li>
+                <li className="flex items-center">
+                  <Globe className="h-4 w-4 text-green-600 mr-2" />
+                  API completa
+                </li>
+              </ul>
+              <Button className="w-full mt-6">
+                Começar Pro
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t bg-white">
+        <div className="container mx-auto px-4 py-8">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <QrCode className="h-6 w-6 text-blue-600" />
+              <span className="text-lg font-semibold text-gray-900">QRWise</span>
+            </div>
+            <div className="text-sm text-gray-600">
+              © 2024 QRWise. Todos os direitos reservados.
+            </div>
+          </div>
+        </div>
       </footer>
     </div>
   );
