@@ -8,15 +8,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/contexts/AuthContext';
+import { DemoSignIn } from '@/components/demo-sign-in';
 import { toast } from 'sonner';
-import { Mail, Lock, Chrome } from 'lucide-react';
+import { Mail, Lock } from "lucide-react";
 import { LoadingOverlay, LoadingSpinner } from '@/components/ui/loading';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const { signIn, signInWithGoogle } = useAuth();
+  const { signIn } = useAuth();
   const router = useRouter();
 
   const { user, loading: loadingUser } = useAuth();
@@ -49,19 +50,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleGoogleSignIn = async () => {
-    setLoading(true);
-    try {
-      await signInWithGoogle();
-      toast.success('Login realizado com sucesso!');
-      router.push('/dashboard');
-    } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : 'Erro ao fazer login com Google';
-      toast.error(errorMessage);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <Card>
@@ -72,6 +60,8 @@ export default function LoginPage() {
         </CardDescription>
       </CardHeader>
       <CardContent>
+        <DemoSignIn />
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">E-mail</Label>
@@ -119,29 +109,6 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <div className="relative my-6">
-          <div className="absolute inset-0 flex items-center">
-            <span className="w-full border-t" />
-          </div>
-          <div className="relative flex justify-center text-xs uppercase">
-            <span className="bg-white px-2 text-gray-500">Ou continue com</span>
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full"
-          onClick={handleGoogleSignIn}
-          disabled={loading}
-        >
-          {loading ? (
-            <LoadingSpinner size="sm" className="mr-2" />
-          ) : (
-            <Chrome className="mr-2 h-4 w-4" />
-          )}
-          Google
-        </Button>
 
         <div className="text-center mt-6 text-sm">
           <span className="text-gray-600">Não tem uma conta? </span>

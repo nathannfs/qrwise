@@ -1,11 +1,14 @@
-import { auth } from '@/lib/firebase/config';
-import { updatePassword, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+"use client"
 
-export async function changeUserPassword(currentPassword: string, newPassword: string) {
-  if (!auth || !auth.currentUser || !auth.currentUser.email) throw new Error('Usuário não autenticado');
-  // Reautentica o usuário
-  const credential = EmailAuthProvider.credential(auth.currentUser.email, currentPassword);
-  await reauthenticateWithCredential(auth.currentUser, credential);
-  // Atualiza a senha
-  await updatePassword(auth.currentUser, newPassword);
-} 
+import { authClient } from "@/lib/auth-client"
+
+export async function changePassword(current: string, next: string): Promise<void> {
+  const { error } = await authClient.changePassword({
+    currentPassword: current,
+    newPassword: next,
+    // Derruba as outras sessões: trocar a senha por suspeita de acesso indevido
+    // não adianta se a sessão de quem entrou continuar valendo.
+    revokeOtherSessions: true,
+  })
+  if (error) throw new Error(error.message ?? "não foi possível trocar a senha")
+}

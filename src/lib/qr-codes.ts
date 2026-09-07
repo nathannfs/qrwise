@@ -1,294 +1,167 @@
-import { db } from '@/lib/firebase/config';
-import {
-  collection,
-  doc,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-  getDocs,
-  getDoc,
-  query,
-  where,
-  orderBy,
-  serverTimestamp,
-  increment
-} from 'firebase/firestore';
-import { QRCode } from '@/types';
+"use server"
 
-const QR_CODES_COLLECTION = 'qrCodes';
-const ANALYTICS_COLLECTION = 'analytics';
+import { and, count, countDistinct, desc, eq, max } from "drizzle-orm"
+import { headers } from "next/headers"
+import { revalidatePath } from "next/cache"
+import { auth } from "@/api/auth"
+import { db } from "@/api/db"
+import { PLAN_LIMITS, qrCodeClicks, qrCodes, users } from "@/api/db/schema"
+import type { QRCode } from "@/types"
 
-export interface CreateQRCodeData {
-  name: string;
-  url: string;
-  isDynamic?: boolean;
-  userId: string;
+async function requireUser() {
+  const session = await auth.api.getSession({ headers: await headers() })
+  if (!session) throw new Error("not signed in")
+  return session.user
 }
 
-export interface UpdateQRCodeData {
-  name?: string;
-  url?: string;
-  isDynamic?: boolean;
+// O total e o de únicos saem da tabela de cliques, e não de um contador na
+// linha do QR code. Contador guardado sai do lugar quando uma escrita falha no
+// meio, e aí o painel mostra número que não bate com a lista.
+function analyticsOf(qrCodeId: string) {
+  return db
+    .select({
+      totalClicks: count(),
+      uniqueClicks: countDistinct(qrCodeClicks.visitorHash),
+      lastClicked: max(qrCodeClicks.clickedAt),
+    })
+    .from(qrCodeClicks)
+    .where(eq(qrCodeClicks.qrCodeId, qrCodeId))
 }
 
-// Create QR Code
-export async function createQRCode(data: CreateQRCodeData): Promise<QRCode> {
-  try {
-    if (!db) {
-      throw new Error('Firebase not initialized');
-    }
+type Row = typeof qrCodes.$inferSelect
 
-    console.log('Creating QR code with data:', data);
-
-    const qrCodeData = {
-      ...data,
-      qrCodeUrl: `/api/qr-codes/${Date.now()}`,
-      analytics: {
-        totalClicks: 0,
-        uniqueClicks: 0,
-        lastClicked: null,
-      },
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-
-    const docRef = await addDoc(collection(db, QR_CODES_COLLECTION), qrCodeData);
-    console.log('QR code created with ID:', docRef.id);
-    
-    // Update user's QR codes count
-    const userRef = doc(db, 'users', data.userId);
-    await updateDoc(userRef, {
-      qrCodesCreated: increment(1),
-      updatedAt: serverTimestamp(),
-    });
-    console.log('User QR codes count updated');
-
-    return {
-      id: docRef.id,
-      ...qrCodeData,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      analytics: {
-        ...qrCodeData.analytics,
-        lastClicked: undefined,
-      },
-    } as QRCode;
-  } catch (error) {
-    console.error('Error creating QR code:', error);
-    if (error instanceof Error) {
-      if (error.message.includes('permission')) {
-        throw new Error('Permissão negada. Verifique se você está logado e tem acesso.');
-      }
-      if (error.message.includes('not-found')) {
-        throw new Error('Usuário não encontrado. Faça login novamente.');
-      }
-    }
-    throw new Error('Erro ao criar QR code. Tente novamente.');
+function toQRCode(
+  row: Row,
+  analytics: { totalClicks: number; uniqueClicks: number; lastClicked: Date | null },
+): QRCode {
+  return {
+    id: row.id,
+    userId: row.userId,
+    name: row.name,
+    url: row.url,
+    qrCodeUrl: `/r/${row.id}`,
+    isDynamic: row.isDynamic,
+    customColors: row.colors ?? undefined,
+    analytics: {
+      totalClicks: analytics.totalClicks,
+      uniqueClicks: analytics.uniqueClicks,
+      lastClicked: analytics.lastClicked ?? undefined,
+    },
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
   }
 }
 
-// Get QR Codes by User
-export async function getQRCodesByUser(userId: string): Promise<QRCode[]> {
-  try {
-    if (!db) {
-      throw new Error('Firebase not initialized');
-    }
+export async function createQRCode(data: {
+  name: string
+  url: string
+  isDynamic?: boolean
+}): Promise<QRCode> {
+  const user = await requireUser()
 
-    console.log('Fetching QR codes for user:', userId);
+  const [{ used }] = await db
+    .select({ used: count() })
+    .from(qrCodes)
+    .where(eq(qrCodes.userId, user.id))
 
-    const q = query(
-      collection(db, QR_CODES_COLLECTION),
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc')
-    );
-    
-    const querySnapshot = await getDocs(q);
-    const qrCodes: QRCode[] = [];
-    
-    querySnapshot.forEach((doc) => {
-      const data = doc.data();
-      qrCodes.push({
-        id: doc.id,
-        ...data,
-        createdAt: data.createdAt?.toDate() || new Date(),
-        updatedAt: data.updatedAt?.toDate() || new Date(),
-      } as QRCode);
-    });
-    
-    console.log(`Found ${qrCodes.length} QR codes for user`);
-    return qrCodes;
-  } catch (error) {
-    console.error('Error fetching QR codes:', error);
-    if (error instanceof Error) {
-      if (error.message.includes('permission')) {
-        throw new Error('Permissão negada. Verifique se você está logado.');
-      }
-      if (error.message.includes('not-found')) {
-        throw new Error('Usuário não encontrado. Faça login novamente.');
-      }
-    }
-    throw new Error('Erro ao carregar QR codes. Tente novamente.');
+  const limit = PLAN_LIMITS[(user as { plan?: "free" | "pro" }).plan ?? "free"]
+  if (used >= limit) {
+    throw new Error(`o plano atual permite ${limit} códigos`)
   }
+
+  const [row] = await db
+    .insert(qrCodes)
+    .values({
+      userId: user.id,
+      name: data.name,
+      url: data.url,
+      isDynamic: data.isDynamic ?? true,
+    })
+    .returning()
+
+  revalidatePath("/dashboard")
+  return toQRCode(row, { totalClicks: 0, uniqueClicks: 0, lastClicked: null })
 }
 
-// Get QR Code by ID
+export async function getQRCodes(): Promise<QRCode[]> {
+  const user = await requireUser()
+
+  // Uma consulta com agregação por código, em vez de uma por linha: a lista do
+  // painel pedia N+1 chamadas ao Firestore e o tempo crescia com o uso.
+  const rows = await db
+    .select({
+      qr: qrCodes,
+      totalClicks: count(qrCodeClicks.id),
+      uniqueClicks: countDistinct(qrCodeClicks.visitorHash),
+      lastClicked: max(qrCodeClicks.clickedAt),
+    })
+    .from(qrCodes)
+    .leftJoin(qrCodeClicks, eq(qrCodeClicks.qrCodeId, qrCodes.id))
+    .where(eq(qrCodes.userId, user.id))
+    .groupBy(qrCodes.id)
+    .orderBy(desc(qrCodes.createdAt))
+
+  return rows.map((r) =>
+    toQRCode(r.qr, {
+      totalClicks: r.totalClicks,
+      uniqueClicks: r.uniqueClicks,
+      lastClicked: r.lastClicked,
+    }),
+  )
+}
+
 export async function getQRCodeById(id: string): Promise<QRCode | null> {
-  try {
-    if (!db) {
-      throw new Error('Firebase not initialized');
-    }
+  const user = await requireUser()
 
-    console.log('Fetching QR code by ID:', id);
+  const [row] = await db
+    .select()
+    .from(qrCodes)
+    .where(and(eq(qrCodes.id, id), eq(qrCodes.userId, user.id)))
+    .limit(1)
 
-    const docRef = doc(db, QR_CODES_COLLECTION, id);
-    const docSnap = await getDoc(docRef);
-    
-    if (docSnap.exists()) {
-      const data = docSnap.data();
-      const qrCode = {
-        id: docSnap.id,
-        ...data,
-        createdAt: data.createdAt?.toDate() || new Date(),
-        updatedAt: data.updatedAt?.toDate() || new Date(),
-      } as QRCode;
-      
-      console.log('QR code found:', qrCode.name);
-      return qrCode;
-    }
-    
-    console.log('QR code not found');
-    return null;
-  } catch (error) {
-    console.error('Error fetching QR code:', error);
-    if (error instanceof Error) {
-      if (error.message.includes('permission')) {
-        throw new Error('Permissão negada. Verifique se você está logado.');
-      }
-    }
-    throw new Error('Erro ao carregar QR code. Tente novamente.');
-  }
+  if (!row) return null
+
+  const [analytics] = await analyticsOf(row.id)
+  return toQRCode(row, analytics)
 }
 
-// Update QR Code
-export async function updateQRCode(id: string, data: UpdateQRCodeData): Promise<void> {
-  try {
-    if (!db) {
-      throw new Error('Firebase not initialized');
-    }
+export async function updateQRCode(
+  id: string,
+  data: { name?: string; url?: string; isDynamic?: boolean },
+): Promise<void> {
+  const user = await requireUser()
 
-    console.log('Updating QR code:', id, 'with data:', data);
+  await db
+    .update(qrCodes)
+    .set({ ...data, updatedAt: new Date() })
+    .where(and(eq(qrCodes.id, id), eq(qrCodes.userId, user.id)))
 
-    const docRef = doc(db, QR_CODES_COLLECTION, id);
-    await updateDoc(docRef, {
-      ...data,
-      updatedAt: serverTimestamp(),
-    });
-    
-    console.log('QR code updated successfully');
-  } catch (error) {
-    console.error('Error updating QR code:', error);
-    if (error instanceof Error) {
-      if (error.message.includes('permission')) {
-        throw new Error('Permissão negada. Verifique se você está logado.');
-      }
-      if (error.message.includes('not-found')) {
-        throw new Error('QR code não encontrado.');
-      }
-    }
-    throw new Error('Erro ao atualizar QR code. Tente novamente.');
-  }
+  revalidatePath("/dashboard")
+  revalidatePath(`/qr-codes/${id}`)
 }
 
-// Delete QR Code
-export async function deleteQRCode(id: string, userId: string): Promise<void> {
-  try {
-    if (!db) {
-      throw new Error('Firebase not initialized');
-    }
+export async function deleteQRCode(id: string): Promise<void> {
+  const user = await requireUser()
 
-    console.log('Deleting QR code:', id, 'for user:', userId);
+  // Os cliques somem junto pelo `on delete cascade` da chave estrangeira.
+  await db
+    .delete(qrCodes)
+    .where(and(eq(qrCodes.id, id), eq(qrCodes.userId, user.id)))
 
-    const docRef = doc(db, QR_CODES_COLLECTION, id);
-    await deleteDoc(docRef);
-    
-    // Update user's QR codes count
-    const userRef = doc(db, 'users', userId);
-    await updateDoc(userRef, {
-      qrCodesCreated: increment(-1),
-      updatedAt: serverTimestamp(),
-    });
-    
-    console.log('QR code deleted successfully');
-  } catch (error) {
-    console.error('Error deleting QR code:', error);
-    if (error instanceof Error) {
-      if (error.message.includes('permission')) {
-        throw new Error('Permissão negada. Verifique se você está logado.');
-      }
-      if (error.message.includes('not-found')) {
-        throw new Error('QR code não encontrado.');
-      }
-    }
-    throw new Error('Erro ao excluir QR code. Tente novamente.');
-  }
+  revalidatePath("/dashboard")
 }
 
-// Track QR Code Click
-export async function trackQRCodeClick(qrCodeId: string): Promise<void> {
-  try {
-    if (!db) {
-      throw new Error('Firebase not initialized');
-    }
-
-    console.log('Tracking click for QR code:', qrCodeId);
-
-    const qrCodeRef = doc(db, QR_CODES_COLLECTION, qrCodeId);
-    await updateDoc(qrCodeRef, {
-      'analytics.totalClicks': increment(1),
-      'analytics.lastClicked': serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    
-    console.log('Click tracked successfully');
-  } catch (error) {
-    console.error('Error tracking QR code click:', error);
-    // Don't throw error for analytics tracking
-  }
+export async function getPlanUsage(): Promise<{ used: number; limit: number }> {
+  const user = await requireUser()
+  const [{ used }] = await db
+    .select({ used: count() })
+    .from(qrCodes)
+    .where(eq(qrCodes.userId, user.id))
+  return { used, limit: PLAN_LIMITS[(user as { plan?: "free" | "pro" }).plan ?? "free"] }
 }
 
-// Get QR Code Analytics
-export async function getQRCodeAnalytics(qrCodeId: string): Promise<Record<string, unknown>[]> {
-  try {
-    if (!db) {
-      throw new Error('Firebase not initialized');
-    }
-
-    console.log('Fetching analytics for QR code:', qrCodeId);
-
-    const q = query(
-      collection(db, ANALYTICS_COLLECTION),
-      where('qrCodeId', '==', qrCodeId)
-    );
-    
-    const querySnapshot = await getDocs(q);
-    const analytics: Record<string, unknown>[] = [];
-    
-    querySnapshot.forEach((doc) => {
-      analytics.push({
-        id: doc.id,
-        ...doc.data(),
-      });
-    });
-    
-    console.log(`Found ${analytics.length} analytics records`);
-    return analytics;
-  } catch (error) {
-    console.error('Error fetching analytics:', error);
-    if (error instanceof Error) {
-      if (error.message.includes('permission')) {
-        throw new Error('Permissão negada. Verifique se você está logado.');
-      }
-    }
-    throw new Error('Erro ao carregar analytics. Tente novamente.');
-  }
-} 
+export async function updatePlan(plan: "free" | "pro"): Promise<void> {
+  const user = await requireUser()
+  await db.update(users).set({ plan, updatedAt: new Date() }).where(eq(users.id, user.id))
+  revalidatePath("/settings")
+}

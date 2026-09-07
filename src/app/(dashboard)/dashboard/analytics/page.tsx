@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { BarChart3, TrendingUp, Users, Calendar, QrCode, MousePointer } from 'lucide-react';
 import { QRCode as QRCodeType } from '@/types';
-import { getQRCodesByUser } from '@/lib/qr-codes';
+import { getQRCodes } from '@/lib/qr-codes';
 import { LoadingSpinner } from '@/components/ui/loading';
 
 export default function AnalyticsPage() {
@@ -27,7 +27,7 @@ export default function AnalyticsPage() {
     
     setLoading(true);
     try {
-      const codes = await getQRCodesByUser(user.uid);
+      const codes = await getQRCodes();
       setQrCodes(codes);
     } catch (error) {
       toast.error('Erro ao carregar analytics');

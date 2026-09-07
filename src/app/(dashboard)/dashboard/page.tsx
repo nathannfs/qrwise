@@ -13,7 +13,7 @@ import { QrCode, Plus, Copy, ExternalLink, Calendar, BarChart3, Trash2, Edit, Ey
 import { QRCode as QRCodeType } from '@/types';
 import { getRemainingQRCodes, canCreateQRCode } from '@/lib/plans';
 import { LoadingSpinner } from '@/components/ui/loading';
-import { createQRCode, getQRCodesByUser, deleteQRCode, updateQRCode } from '@/lib/qr-codes';
+import { createQRCode, getQRCodes, deleteQRCode, updateQRCode } from '@/lib/qr-codes';
 import { Tooltip } from '@/components/ui/tooltip';
 
 export default function DashboardPage() {
@@ -39,7 +39,7 @@ export default function DashboardPage() {
     
     setLoading(true);
     try {
-      const codes = await getQRCodesByUser(user.uid);
+      const codes = await getQRCodes();
       setQrCodes(codes);
     } catch (error) {
       toast.error('Erro ao carregar QR codes');
@@ -65,7 +65,6 @@ export default function DashboardPage() {
       const newQR = await createQRCode({
         name: formData.name,
         url: formData.url,
-        userId: user.uid,
       });
 
       setQrCodes([newQR, ...qrCodes]);
@@ -108,7 +107,7 @@ export default function DashboardPage() {
 
     setLoading(true);
     try {
-      await deleteQRCode(qrId, user.uid);
+      await deleteQRCode(qrId);
       setQrCodes(qrCodes.filter(qr => qr.id !== qrId));
       toast.success('QR Code excluído com sucesso!');
     } catch (error) {
