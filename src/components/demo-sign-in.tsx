@@ -25,6 +25,9 @@ export function DemoSignIn() {
           iniciar(async () => {
             try {
               await entrarComoVisitante()
+              // Navegação dura de propósito: o store da sessão no cliente não
+              // enxerga o cookie que a server action acabou de gravar.
+              window.location.href = "/dashboard"
             } catch {
               setErro("Não deu para entrar agora. Tente de novo.")
             }
