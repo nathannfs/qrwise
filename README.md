@@ -1,36 +1,48 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# QRWise
 
-## Getting Started
+Gerador de QR code com link dinâmico: o código é impresso uma vez e o destino
+pode mudar depois, sem reimprimir nada. Cada leitura é contada.
 
-First, run the development server:
+**No ar: [qr.nathannfs.com](https://qr.nathannfs.com)** — o botão na tela de
+login entra como visitante, com cinco códigos e histórico de leitura.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
+## O que faz
+
+**Código dinâmico.** O QR codifica `/r/{id}`, e não o endereço final. Quem
+escaneia passa por essa rota, que grava a leitura e redireciona. Mudar o destino
+é editar um campo.
+
+**Contagem sem guardar quem é.** A rota grava um hash de IP mais agente, então
+dá para separar leitura total de visitante único sem armazenar o IP.
+
+**Planos.** O gratuito para em cinco códigos. O limite é conferido no servidor,
+dentro da server action, e não só na tela.
+
+## Stack
+
+Next.js 15 (App Router), Postgres com Drizzle, Better Auth, Tailwind e
+`qrcode` para gerar o SVG.
+
+## Rodar
+
+```sh
+pnpm install
+cp .env.example .env    # DATABASE_URL e BETTER_AUTH_SECRET
+pnpm db:push
+pnpm db:seed            # opcional: cria a conta de visitante e cinco códigos
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Histórico
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Nasceu em Firebase Auth mais Firestore. Foi migrado para Postgres porque o
+projeto não tinha como ser publicado nem mantido sem reautenticar o CLI do
+Firebase. Na troca apareceram três defeitos que o Firestore escondia:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- A rota que **desenhava a imagem** do código também contava uma leitura, então
+  o painel do dono inflava a própria estatística. Agora só o redirecionador
+  conta.
+- As funções de dados recebiam o `userId` por parâmetro, vindo do cliente. Agora
+  saem da sessão, no servidor.
+- A lista do painel fazia N+1 consultas, uma por código. Virou uma consulta com
+  agregação.
