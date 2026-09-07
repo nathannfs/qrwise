@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto"
+import { createHash } from "node:crypto"
 import { eq } from "drizzle-orm"
 import { auth } from "../auth"
 import { env } from "../env"
