@@ -35,10 +35,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           displayName: raw.name ?? "",
           photoURL: raw.image ?? "",
           plan: raw.plan ?? "free",
-          qrCodesCreated: 0,
-          qrCodesLimit: raw.plan === "pro" ? Number.POSITIVE_INFINITY : 5,
-          createdAt: new Date(),
-          updatedAt: new Date(),
         }
       : null
 

@@ -57,7 +57,7 @@ export default function DashboardPage() {
 
     try {
       // Check if user can create more QR codes
-      if (!canCreateQRCode(user.qrCodesCreated, user.plan)) {
+      if (!canCreateQRCode(qrCodes.length, user.plan)) {
         toast.error('Limite de QR codes atingido. Faça upgrade para o plano Pro!');
         return;
       }
@@ -123,8 +123,8 @@ export default function DashboardPage() {
     toast.success('Link copiado!');
   };
 
-  const remainingQRCodes = user ? getRemainingQRCodes(user.qrCodesCreated, user.plan) : 0;
-  const canCreate = user ? canCreateQRCode(user.qrCodesCreated, user.plan) : false;
+  const remainingQRCodes = user ? getRemainingQRCodes(qrCodes.length, user.plan) : 0;
+  const canCreate = user ? canCreateQRCode(qrCodes.length, user.plan) : false;
 
   // Função utilitária para calcular diferença de dias
   function getDaysAgo(date: Date) {
@@ -190,7 +190,7 @@ export default function DashboardPage() {
               <div>
                 <h3 className="font-semibold text-orange-800">Limite de QR Codes Atingido</h3>
                 <p className="text-orange-700 text-sm">
-                  Você criou {user.qrCodesCreated} QR codes no plano {user.plan}. 
+                  Você criou {qrCodes.length} QR codes no plano {user.plan}. 
                   Faça upgrade para o plano Pro para criar mais!
                 </p>
               </div>
@@ -210,7 +210,7 @@ export default function DashboardPage() {
             <QrCode className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{user?.qrCodesCreated || 0}</div>
+            <div className="text-2xl font-bold">{qrCodes.length}</div>
             <p className="text-xs text-muted-foreground">
               {qrCodes.length === 0
                 ? 'Nenhum QR Code criado'
