@@ -4,12 +4,8 @@ export interface User {
   displayName?: string;
   photoURL?: string;
   plan: 'free' | 'pro';
-  qrCodesCreated: number;
-  qrCodesLimit: number;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
-  createdAt: Date;
-  updatedAt: Date;
 }
 
 export interface QRCode {
