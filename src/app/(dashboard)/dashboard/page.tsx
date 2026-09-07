@@ -11,9 +11,9 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { QrCode, Plus, Copy, ExternalLink, Calendar, BarChart3, Trash2, Edit, Eye } from 'lucide-react';
 import { QRCode as QRCodeType } from '@/types';
-import { getRemainingQRCodes, canCreateQRCode } from '@/lib/plans';
+import { canCreateQRCode } from '@/lib/plans';
 import { LoadingSpinner } from '@/components/ui/loading';
-import { createQRCode, getQRCodesByUser, deleteQRCode, updateQRCode } from '@/lib/qr-codes';
+import { createQRCode, getQRCodes, deleteQRCode, updateQRCode } from '@/lib/qr-codes';
 import { Tooltip } from '@/components/ui/tooltip';
 
 export default function DashboardPage() {
@@ -39,7 +39,7 @@ export default function DashboardPage() {
     
     setLoading(true);
     try {
-      const codes = await getQRCodesByUser(user.uid);
+      const codes = await getQRCodes();
       setQrCodes(codes);
     } catch (error) {
       toast.error('Erro ao carregar QR codes');
@@ -57,7 +57,7 @@ export default function DashboardPage() {
 
     try {
       // Check if user can create more QR codes
-      if (!canCreateQRCode(user.qrCodesCreated, user.plan)) {
+      if (!canCreateQRCode(qrCodes.length, user.plan)) {
         toast.error('Limite de QR codes atingido. Faça upgrade para o plano Pro!');
         return;
       }
@@ -65,7 +65,6 @@ export default function DashboardPage() {
       const newQR = await createQRCode({
         name: formData.name,
         url: formData.url,
-        userId: user.uid,
       });
 
       setQrCodes([newQR, ...qrCodes]);
@@ -108,7 +107,7 @@ export default function DashboardPage() {
 
     setLoading(true);
     try {
-      await deleteQRCode(qrId, user.uid);
+      await deleteQRCode(qrId);
       setQrCodes(qrCodes.filter(qr => qr.id !== qrId));
       toast.success('QR Code excluído com sucesso!');
     } catch (error) {
@@ -123,9 +122,7 @@ export default function DashboardPage() {
     navigator.clipboard.writeText(text);
     toast.success('Link copiado!');
   };
-
-  const remainingQRCodes = user ? getRemainingQRCodes(user.qrCodesCreated, user.plan) : 0;
-  const canCreate = user ? canCreateQRCode(user.qrCodesCreated, user.plan) : false;
+  const canCreate = user ? canCreateQRCode(qrCodes.length, user.plan) : false;
 
   // Função utilitária para calcular diferença de dias
   function getDaysAgo(date: Date) {
@@ -146,14 +143,6 @@ export default function DashboardPage() {
     ? qrCodes.reduce((a, b) => (a.analytics.totalClicks > b.analytics.totalClicks ? a : b))
     : null;
 
-  // Encontrar o QR Code mais recentemente clicado
-  const mostRecentlyClickedQR = qrCodes.length > 0
-    ? qrCodes.reduce((a, b) => {
-        if (!a.analytics.lastClicked) return b;
-        if (!b.analytics.lastClicked) return a;
-        return a.analytics.lastClicked > b.analytics.lastClicked ? a : b;
-      })
-    : null;
 
   if (loading && qrCodes.length === 0) {
     return (
@@ -191,7 +180,7 @@ export default function DashboardPage() {
               <div>
                 <h3 className="font-semibold text-orange-800">Limite de QR Codes Atingido</h3>
                 <p className="text-orange-700 text-sm">
-                  Você criou {user.qrCodesCreated} QR codes no plano {user.plan}. 
+                  Você criou {qrCodes.length} QR codes no plano {user.plan}. 
                   Faça upgrade para o plano Pro para criar mais!
                 </p>
               </div>
@@ -211,7 +200,7 @@ export default function DashboardPage() {
             <QrCode className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{user?.qrCodesCreated || 0}</div>
+            <div className="text-2xl font-bold">{qrCodes.length}</div>
             <p className="text-xs text-muted-foreground">
               {qrCodes.length === 0
                 ? 'Nenhum QR Code criado'
@@ -355,9 +344,18 @@ export default function DashboardPage() {
                   ) : (
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-4">
-                        <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center">
-                          <QrCode className="h-8 w-8 text-gray-400" />
-                        </div>
+                        {/* O código de verdade, e não um ícone: num produto de
+                            QR code a miniatura é o que a pessoa reconhece na
+                            lista. A rota da imagem não conta leitura. */}
+                        {/* biome-ignore lint: SVG de rota dinâmica não ganha
+                            nada com next/image, que nem otimiza SVG por padrão */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`/api/qr-codes/${qr.id}`}
+                          alt={`QR code de ${qr.name}`}
+                          className="w-16 h-16 rounded-lg border bg-white p-1"
+                          loading="lazy"
+                        />
                         <div>
                           <h3 className="font-semibold text-lg cursor-pointer hover:text-blue-600"
                               onClick={() => router.push(`/qr-codes/${qr.id}`)}>

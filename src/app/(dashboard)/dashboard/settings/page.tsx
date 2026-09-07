@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
+import { getPlanUsage } from '@/lib/qr-codes';
 import { toast } from 'sonner';
 import { User, Shield, CreditCard, Bell, Globe } from 'lucide-react';
 import { LoadingSpinner } from '@/components/ui/loading';
@@ -14,6 +15,11 @@ import { LoadingSpinner } from '@/components/ui/loading';
 export default function SettingsPage() {
   const { user, updateUser } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
+
+  useEffect(() => {
+    getPlanUsage().then(setUsage).catch(() => setUsage(null));
+  }, []);
   const [formData, setFormData] = useState({
     displayName: '',
     email: '',
@@ -36,10 +42,7 @@ export default function SettingsPage() {
     setLoading(true);
 
     try {
-      await updateUser({
-        displayName: formData.displayName,
-        email: formData.email,
-      });
+      await updateUser({ displayName: formData.displayName });
       
       toast.success('Perfil atualizado com sucesso!');
     } catch (error) {
@@ -104,10 +107,13 @@ export default function SettingsPage() {
                   id="email"
                   type="email"
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  disabled={loading}
-                  placeholder="seu@email.com"
+                  readOnly
+                  disabled
                 />
+                <p className="mt-1 text-xs text-gray-500">
+                  Para trocar o email a gente precisa confirmar o novo endereço
+                  antes. Fale com o suporte.
+                </p>
               </div>
 
               <Button type="submit" disabled={loading}>
@@ -153,7 +159,7 @@ export default function SettingsPage() {
               <div className="space-y-1 text-sm">
                 <div className="flex justify-between">
                   <span className="text-gray-600">QR Codes:</span>
-                  <span>{user.qrCodesCreated || 0} / {user.plan === 'pro' ? 'Ilimitado' : '5'}</span>
+                  <span>{usage ? `${usage.used} / ${Number.isFinite(usage.limit) ? usage.limit : 'Ilimitado'}` : '—'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600">Analytics:</span>
