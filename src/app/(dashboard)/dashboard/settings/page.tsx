@@ -36,10 +36,7 @@ export default function SettingsPage() {
     setLoading(true);
 
     try {
-      await updateUser({
-        displayName: formData.displayName,
-        email: formData.email,
-      });
+      await updateUser({ displayName: formData.displayName });
       
       toast.success('Perfil atualizado com sucesso!');
     } catch (error) {
@@ -104,10 +101,13 @@ export default function SettingsPage() {
                   id="email"
                   type="email"
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  disabled={loading}
-                  placeholder="seu@email.com"
+                  readOnly
+                  disabled
                 />
+                <p className="mt-1 text-xs text-gray-500">
+                  Para trocar o email a gente precisa confirmar o novo endereço
+                  antes. Fale com o suporte.
+                </p>
               </div>
 
               <Button type="submit" disabled={loading}>
