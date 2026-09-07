@@ -11,7 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { QrCode, Plus, Copy, ExternalLink, Calendar, BarChart3, Trash2, Edit, Eye } from 'lucide-react';
 import { QRCode as QRCodeType } from '@/types';
-import { getRemainingQRCodes, canCreateQRCode } from '@/lib/plans';
+import { canCreateQRCode } from '@/lib/plans';
 import { LoadingSpinner } from '@/components/ui/loading';
 import { createQRCode, getQRCodes, deleteQRCode, updateQRCode } from '@/lib/qr-codes';
 import { Tooltip } from '@/components/ui/tooltip';
@@ -122,8 +122,6 @@ export default function DashboardPage() {
     navigator.clipboard.writeText(text);
     toast.success('Link copiado!');
   };
-
-  const remainingQRCodes = user ? getRemainingQRCodes(qrCodes.length, user.plan) : 0;
   const canCreate = user ? canCreateQRCode(qrCodes.length, user.plan) : false;
 
   // Função utilitária para calcular diferença de dias
@@ -145,14 +143,6 @@ export default function DashboardPage() {
     ? qrCodes.reduce((a, b) => (a.analytics.totalClicks > b.analytics.totalClicks ? a : b))
     : null;
 
-  // Encontrar o QR Code mais recentemente clicado
-  const mostRecentlyClickedQR = qrCodes.length > 0
-    ? qrCodes.reduce((a, b) => {
-        if (!a.analytics.lastClicked) return b;
-        if (!b.analytics.lastClicked) return a;
-        return a.analytics.lastClicked > b.analytics.lastClicked ? a : b;
-      })
-    : null;
 
   if (loading && qrCodes.length === 0) {
     return (
@@ -354,9 +344,18 @@ export default function DashboardPage() {
                   ) : (
                     <div className="flex items-center justify-between">
                       <div className="flex items-center space-x-4">
-                        <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center">
-                          <QrCode className="h-8 w-8 text-gray-400" />
-                        </div>
+                        {/* O código de verdade, e não um ícone: num produto de
+                            QR code a miniatura é o que a pessoa reconhece na
+                            lista. A rota da imagem não conta leitura. */}
+                        {/* biome-ignore lint: SVG de rota dinâmica não ganha
+                            nada com next/image, que nem otimiza SVG por padrão */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`/api/qr-codes/${qr.id}`}
+                          alt={`QR code de ${qr.name}`}
+                          className="w-16 h-16 rounded-lg border bg-white p-1"
+                          loading="lazy"
+                        />
                         <div>
                           <h3 className="font-semibold text-lg cursor-pointer hover:text-blue-600"
                               onClick={() => router.push(`/qr-codes/${qr.id}`)}>
