@@ -79,3 +79,7 @@ Next.js 15 (App Router), React 19, PostgreSQL with Drizzle, Better Auth, Tailwin
 ## What is not here
 
 There is no billing. The Free and Pro plans exist only to exercise the limit, and nobody can change plan from the screen.
+
+## License
+
+[MIT](LICENSE).
