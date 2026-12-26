@@ -1,48 +1,81 @@
-# QRWise
+# qrwise
 
-Gerador de QR code com link dinâmico: o código é impresso uma vez e o destino
-pode mudar depois, sem reimprimir nada. Cada leitura é contada.
+A QR code you print once and can point somewhere else later. A restaurant puts the code on the table, the menu moves to another address, the owner edits one field and nothing gets reprinted. Every scan is counted.
 
-**No ar: [qr.nathannfs.com](https://qr.nathannfs.com)** — o botão na tela de
-login entra como visitante, com cinco códigos e histórico de leitura.
+**Live demo: [qr.nathannfs.com](https://qr.nathannfs.com)** (in Portuguese). On the sign-in page, "Entrar como visitante" opens a shared account with sample codes and scans, no sign-up.
 
-## O que faz
+![Scans by day, device and country](docs/scans-desktop.png)
 
-**Código dinâmico.** O QR codifica `/r/{id}`, e não o endereço final. Quem
-escaneia passa por essa rota, que grava a leitura e redireciona. Mudar o destino
-é editar um campo.
+The interesting part is what goes wrong around such a simple idea: a counter that inflates itself, a scan lost because the server went to sleep, a plan limit that two clicks at the same time can pass, and a public link that strangers could use to disguise an address.
 
-**Contagem sem guardar quem é.** A rota grava um hash de IP mais agente, então
-dá para separar leitura total de visitante único sem armazenar o IP.
+## How a scan works
 
-**Planos.** O gratuito para em cinco códigos. O limite é conferido no servidor,
-dentro da server action, e não só na tela.
+```mermaid
+flowchart LR
+    A[Phone reads the code] --> B["GET /r/{id}"]
+    B --> C{Code exists and the<br/>address is http or https?}
+    C -- no --> D[404]
+    C -- yes --> E[Redirect right away]
+    E --> F[Record the scan<br/>after the response]
+```
 
-## Stack
+The printed code carries `/r/{id}` and never the final address. That is what lets the destination change after printing.
 
-Next.js 15 (App Router), Postgres com Drizzle, Better Auth, Tailwind e
-`qrcode` para gerar o SVG.
+## Decisions worth reading
 
-## Rodar
+**The scan is recorded after the response.** The person is standing there with the phone up, so the redirect does not wait for the insert. A loose promise would not do: on serverless the function can be frozen before the row is written. Next's `after` keeps it alive until then. See [`src/app/r/[id]/route.ts`](src/app/r/%5Bid%5D/route.ts).
+
+**Unique visitors without storing the IP.** A bare SHA-256 of an IPv4 address can be reversed by trying all four billion of them. Here it is an HMAC with a secret key, and the code id goes in too, so nobody can follow one visitor from code to code. See [`src/lib/scan.ts`](src/lib/scan.ts).
+
+**The plan limit holds under simultaneous requests.** Counting the codes and then inserting lets two requests both see four and both create the fifth. Creating a code locks the owner's row first, so they take turns. One of the tests fires twelve requests at once and expects exactly five codes.
+
+**Server actions are public endpoints.** Whatever the form sends can be replaced by hand. The input is parsed down to a name and an http(s) address, so nobody can slip in another owner or a `javascript:` link. See [`src/lib/qr-input.ts`](src/lib/qr-input.ts).
+
+**A day is a day in Brazil.** A scan at 10:30 pm in São Paulo is already tomorrow in UTC. The chart groups by local day, and days with no scan show up as zero instead of disappearing.
+
+**The demo does not hide links.** Anyone can create a code there, so the demo shows where the code leads and asks for a click before leaving. Outside demo mode the redirect is direct. The shared account cannot be renamed, and its password cannot be changed.
+
+## Bugs that shaped it
+
+The first version used Firebase. Moving it to Postgres exposed problems that were easy to miss before:
+
+- Drawing the image of a code also counted a scan, so owners inflated their own numbers by opening the dashboard.
+- The data functions received the user id from the browser. Now it comes from the session, on the server.
+- The list ran one query per code. It became a single query with the totals.
+
+## Run it
+
+You need Node 22, pnpm and Docker.
 
 ```sh
 pnpm install
-cp .env.example .env    # DATABASE_URL e BETTER_AUTH_SECRET
-pnpm db:push
-pnpm db:seed            # opcional: cria a conta de visitante e cinco códigos
-pnpm dev
+cp .env.example .env      # fill in BETTER_AUTH_SECRET
+docker compose up -d
+pnpm db:migrate
+pnpm dev                  # http://localhost:3000
 ```
 
-## Histórico
+For the visitor account, set `DEMO_MODE=true`, `DEMO_EMAIL` and `DEMO_PASSWORD` in `.env` and run `pnpm db:seed`.
 
-Nasceu em Firebase Auth mais Firestore. Foi migrado para Postgres porque o
-projeto não tinha como ser publicado nem mantido sem reautenticar o CLI do
-Firebase. Na troca apareceram três defeitos que o Firestore escondia:
+```sh
+pnpm test                 # rules, database, redirect and demo account
+pnpm typecheck
+pnpm lint
+```
 
-- A rota que **desenhava a imagem** do código também contava uma leitura, então
-  o painel do dono inflava a própria estatística. Agora só o redirecionador
-  conta.
-- As funções de dados recebiam o `userId` por parâmetro, vindo do cliente. Agora
-  saem da sessão, no servidor.
-- A lista do painel fazia N+1 consultas, uma por código. Virou uma consulta com
-  agregação.
+The tests use the same Postgres and **erase its data**. To keep yours, point `TEST_DATABASE_URL` at another database.
+
+## Stack
+
+Next.js 15 (App Router), React 19, PostgreSQL with Drizzle, Better Auth, Tailwind, Vitest and Biome.
+
+| Folder | What is there |
+|---|---|
+| `src/api` | database schema, sessions and the rules for codes and scans |
+| `src/lib` | input checks, visitor hash, periods and the server actions |
+| `src/app` | pages, the redirect and the image of the code |
+| `test` | tests, most of them against a real Postgres |
+
+## What is not here
+
+There is no billing. The Free and Pro plans exist only to exercise the limit, and nobody can change plan from the screen.
