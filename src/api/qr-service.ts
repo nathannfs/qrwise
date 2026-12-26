@@ -1,5 +1,16 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js"
-import { and, count, countDistinct, desc, eq, gte, lte, max, sql } from "drizzle-orm"
+import {
+	and,
+	count,
+	countDistinct,
+	desc,
+	eq,
+	gte,
+	inArray,
+	lte,
+	max,
+	sql,
+} from "drizzle-orm"
 
 import * as schema from "./db/schema"
 
@@ -198,4 +209,42 @@ export async function readAnalytics(
 		countries,
 		codes,
 	}
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// The sample scans have fixed dates, so an untouched demo would show an empty
+// month. Moving them forward by whole days keeps the shape of the chart. The
+// lock stops two visitors arriving together from moving them twice.
+export async function refreshSample(
+	db: Db,
+	email: string,
+	now = new Date(),
+): Promise<number> {
+	return db.transaction(async (tx) => {
+		const [owner] = await tx
+			.select({ id: users.id })
+			.from(users)
+			.where(eq(users.email, email))
+			.for("update")
+		if (!owner) return 0
+
+		const [{ last }] = await tx
+			.select({ last: max(qrCodeClicks.clickedAt) })
+			.from(qrCodeClicks)
+			.innerJoin(qrCodes, eq(qrCodes.id, qrCodeClicks.qrCodeId))
+			.where(eq(qrCodes.userId, owner.id))
+		const days = last ? Math.floor((now.getTime() - last.getTime()) / DAY_MS) : 0
+		if (days < 1) return 0
+
+		const codes = tx
+			.select({ id: qrCodes.id })
+			.from(qrCodes)
+			.where(eq(qrCodes.userId, owner.id))
+		await tx
+			.update(qrCodeClicks)
+			.set({ clickedAt: sql`${qrCodeClicks.clickedAt} + ${days} * interval '1 day'` })
+			.where(inArray(qrCodeClicks.qrCodeId, codes))
+		return days
+	})
 }
