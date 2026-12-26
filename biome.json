@@ -1,0 +1,150 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.5.15/schema.json",
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"ignoreUnknown": true,
+		"includes": ["**", "!src/api/db/migrations"]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab",
+		"lineWidth": 90
+	},
+	"css": {
+		"parser": {
+			"tailwindDirectives": true
+		}
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double",
+			"semicolons": "asNeeded",
+			"trailingCommas": "all"
+		}
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"preset": "recommended",
+			"correctness": {
+				"noUnusedImports": {
+					"level": "error",
+					"fix": "safe"
+				},
+				"noUnusedVariables": {
+					"level": "error",
+					"fix": "safe"
+				},
+				"noUnusedFunctionParameters": {
+					"level": "error",
+					"fix": "safe"
+				},
+				"noUnusedPrivateClassMembers": {
+					"level": "error",
+					"fix": "safe"
+				},
+				"noUnusedLabels": {
+					"level": "error"
+				}
+			},
+			"suspicious": {
+				"noConsole": {
+					"level": "error",
+					"options": {
+						"allow": ["error", "warn", "info"]
+					}
+				}
+			}
+		}
+	},
+	"assist": {
+		"actions": {
+			"source": {
+				"organizeImports": {
+					"level": "on",
+					"options": {
+						"identifierOrder": "lexicographic",
+						"groups": [
+							{
+								"type": true,
+								"source": ":NODE:"
+							},
+							":NODE:",
+							":BLANK_LINE:",
+							{
+								"type": true,
+								"source": [":PACKAGE:", "!@template/**"]
+							},
+							[":PACKAGE:", "!@template/**"],
+							":BLANK_LINE:",
+							{
+								"type": true,
+								"source": ":PATH:"
+							},
+							":PATH:",
+							":BLANK_LINE:",
+							{
+								"type": true,
+								"source": ["@template/**"]
+							},
+							["@template/**"]
+						]
+					}
+				}
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": [
+				"**/apps/web/**",
+				"**/apps/site/**",
+				"**/packages/contracts/**",
+				"**/packages/ui/**",
+				"**/packages/api-client/**",
+				"!**/*.config.ts",
+				"!**/packages/ui/scripts/**",
+				"!**/*.test.ts",
+				"!**/*.test.tsx",
+				"!**/apps/site/src/lib/og-image.ts",
+				"!**/apps/site/src/pages/og/**"
+			],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"paths": {
+									"drizzle-orm": "Client-safe code cannot import the ORM.",
+									"postgres": "Client-safe code cannot import a database driver.",
+									"@template/db": "Client-safe code cannot import the database package.",
+									"better-auth/node": "Client-safe code cannot import server auth.",
+									"node:fs": "Client-safe code cannot import Node APIs.",
+									"node:path": "Client-safe code cannot import Node APIs.",
+									"node:child_process": "Client-safe code cannot import Node APIs.",
+									"node:crypto": "Client-safe code cannot import Node APIs."
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["**/*.astro"],
+			"linter": {
+				"rules": {
+					"correctness": {
+						"noUnusedVariables": "off",
+						"noUnusedImports": "off"
+					}
+				}
+			}
+		}
+	]
+}

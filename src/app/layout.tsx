@@ -1,29 +1,31 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import "./globals.css";
-import { AuthProvider } from "@/contexts/AuthContext";
-import { Toaster } from "@/components/ui/sonner";
+import type { Metadata } from "next"
+import { Inter } from "next/font/google"
+import "./globals.css"
 
-const inter = Inter({ subsets: ["latin"] });
+import { Toaster } from "@/components/ui/sonner"
+import { AuthProvider } from "@/contexts/AuthContext"
+
+const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "QRWise - Gerador de QR Codes Inteligente",
-  description: "Crie QR codes personalizados com analytics avançados. Ideal para empresas, eventos e marketing digital.",
-};
+	title: "QRWise | QR code que muda de destino",
+	description:
+		"Imprima o QR code uma vez, troque o destino quando quiser e veja quantas pessoas leram.",
+}
 
 export default function RootLayout({
-  children,
+	children,
 }: Readonly<{
-  children: React.ReactNode;
+	children: React.ReactNode
 }>) {
-  return (
-    <html lang="pt-BR">
-      <body className={inter.className}>
-        <AuthProvider>
-          {children}
-          <Toaster />
-        </AuthProvider>
-      </body>
-    </html>
-  );
+	return (
+		<html lang="pt-BR">
+			<body className={inter.className}>
+				<AuthProvider>
+					{children}
+					<Toaster />
+				</AuthProvider>
+			</body>
+		</html>
+	)
 }
