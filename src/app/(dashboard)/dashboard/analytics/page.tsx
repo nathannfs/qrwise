@@ -1,298 +1,167 @@
-'use client';
+"use client"
 
-import { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { useAuth } from '@/contexts/AuthContext';
-import { toast } from 'sonner';
-import { BarChart3, TrendingUp, Users, Calendar, QrCode, MousePointer } from 'lucide-react';
-import { QRCode as QRCodeType } from '@/types';
-import { getQRCodes } from '@/lib/qr-codes';
-import { LoadingSpinner } from '@/components/ui/loading';
+import { useEffect, useState } from "react"
+
+import { Stat } from "@/components/stat"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { LoadingSpinner } from "@/components/ui/loading"
+import { PERIODS, type Period } from "@/lib/periods"
+import { getAnalytics } from "@/lib/qr-codes"
+import type { Analytics, Ranked } from "@/types"
+
+const number = (value: number) => value.toLocaleString("pt-BR")
+const shortDay = (day: string) => day.split("-").reverse().slice(0, 2).join("/")
+
+function countryName(code: string) {
+	if (!code) return "Não informado"
+	return new Intl.DisplayNames("pt-BR", { type: "region" }).of(code) ?? code
+}
+
+function DailyChart({ days }: { days: Analytics["days"] }) {
+	const top = Math.max(1, ...days.map((day) => day.scans))
+	const best = days.reduce((a, b) => (b.scans > a.scans ? b : a))
+	return (
+		<figure>
+			<div
+				role="img"
+				aria-label={`Leituras por dia. O maior dia foi ${shortDay(best.day)}, com ${number(best.scans)}.`}
+				className="flex h-48 items-end gap-px sm:gap-1"
+			>
+				{days.map((day) => (
+					<div
+						key={day.day}
+						title={`${shortDay(day.day)}: ${number(day.scans)}`}
+						className="min-h-px flex-1 rounded-t bg-blue-600"
+						style={{ height: `${(day.scans / top) * 100}%` }}
+					/>
+				))}
+			</div>
+			<figcaption className="mt-2 flex justify-between text-gray-600 text-sm">
+				<span>{shortDay(days[0].day)}</span>
+				<span>
+					maior dia: {shortDay(best.day)}, {number(best.scans)}
+				</span>
+				<span>{shortDay(days[days.length - 1].day)}</span>
+			</figcaption>
+		</figure>
+	)
+}
+
+function Ranking({ title, rows }: { title: string; rows: Ranked[] }) {
+	const top = Math.max(1, ...rows.map((row) => row.scans))
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle>{title}</CardTitle>
+			</CardHeader>
+			<CardContent>
+				<ul className="space-y-3">
+					{rows.map((row) => (
+						<li key={row.label}>
+							<div className="flex justify-between gap-4 text-sm">
+								<span className="truncate text-gray-900">{row.label}</span>
+								<span className="text-gray-600">{number(row.scans)}</span>
+							</div>
+							<div className="mt-1 h-2 rounded bg-gray-100">
+								<div
+									className="h-2 rounded bg-blue-600"
+									style={{ width: `${(row.scans / top) * 100}%` }}
+								/>
+							</div>
+						</li>
+					))}
+				</ul>
+			</CardContent>
+		</Card>
+	)
+}
 
 export default function AnalyticsPage() {
-  const { user } = useAuth();
-  const [qrCodes, setQrCodes] = useState<QRCodeType[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d'>('30d');
+	const [period, setPeriod] = useState<Period>(30)
+	const [data, setData] = useState<Analytics | null>(null)
+	const [failed, setFailed] = useState(false)
 
-  useEffect(() => {
-    if (user?.uid) {
-      loadQRCodes();
-    }
-  }, [user]);
+	useEffect(() => {
+		let current = true
+		setFailed(false)
+		getAnalytics(period)
+			.then((result) => current && setData(result))
+			.catch(() => current && setFailed(true))
+		return () => {
+			current = false
+		}
+	}, [period])
 
-  const loadQRCodes = async () => {
-    if (!user?.uid) return;
-    
-    setLoading(true);
-    try {
-      const codes = await getQRCodes();
-      setQrCodes(codes);
-    } catch (error) {
-      toast.error('Erro ao carregar analytics');
-      console.error('Error loading analytics:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+	return (
+		<div className="space-y-6">
+			<div className="flex flex-wrap items-center justify-between gap-4">
+				<h1 className="font-bold text-3xl text-gray-900">Leituras</h1>
+				<div className="flex gap-2">
+					{PERIODS.map((days) => (
+						<Button
+							key={days}
+							size="sm"
+							variant={days === period ? "default" : "outline"}
+							aria-pressed={days === period}
+							onClick={() => setPeriod(days)}
+						>
+							{days} dias
+						</Button>
+					))}
+				</div>
+			</div>
 
-  // Calculate analytics
-  const totalClicks = qrCodes.reduce((sum, qr) => sum + qr.analytics.totalClicks, 0);
-  const totalUniqueClicks = qrCodes.reduce((sum, qr) => sum + qr.analytics.uniqueClicks, 0);
-  const averageClicksPerQR = qrCodes.length > 0 ? Math.round(totalClicks / qrCodes.length) : 0;
-  const mostClickedQR = qrCodes.reduce((max, qr) => 
-    qr.analytics.totalClicks > max.analytics.totalClicks ? qr : max, 
-    qrCodes[0] || null
-  );
-
-  // Get recent QR codes (last 30 days)
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const recentQRCodes = qrCodes.filter(qr => qr.createdAt > thirtyDaysAgo);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <LoadingSpinner size="lg" />
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Analytics</h1>
-        <p className="text-gray-600 mt-1">
-          Acompanhe o desempenho dos seus QR codes
-        </p>
-      </div>
-
-      {/* Time Range Selector */}
-      <div className="flex space-x-2">
-        {(['7d', '30d', '90d'] as const).map((range) => (
-          <button
-            key={range}
-            onClick={() => setTimeRange(range)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              timeRange === range
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            {range === '7d' ? '7 dias' : range === '30d' ? '30 dias' : '90 dias'}
-          </button>
-        ))}
-      </div>
-
-      {/* Overview Stats */}
-      <div className="grid md:grid-cols-4 gap-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total de Cliques</CardTitle>
-            <MousePointer className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalClicks}</div>
-            <p className="text-xs text-muted-foreground">
-              +12% em relação ao período anterior
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Cliques Únicos</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalUniqueClicks}</div>
-            <p className="text-xs text-muted-foreground">
-              {totalClicks > 0 ? Math.round((totalUniqueClicks / totalClicks) * 100) : 0}% taxa de retorno
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">QR Codes Ativos</CardTitle>
-            <QrCode className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{qrCodes.length}</div>
-            <p className="text-xs text-muted-foreground">
-              {recentQRCodes.length} criados nos últimos 30 dias
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Média por QR Code</CardTitle>
-            <BarChart3 className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{averageClicksPerQR}</div>
-            <p className="text-xs text-muted-foreground">
-              cliques por QR code
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Top Performing QR Codes */}
-      <Card>
-        <CardHeader>
-          <CardTitle>QR Codes Mais Acessados</CardTitle>
-          <CardDescription>
-            Seus QR codes com melhor desempenho
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {qrCodes.length === 0 ? (
-            <div className="text-center py-8">
-              <QrCode className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-600">Nenhum QR code criado ainda</p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {qrCodes
-                .sort((a, b) => b.analytics.totalClicks - a.analytics.totalClicks)
-                .slice(0, 5)
-                .map((qr, index) => (
-                  <div key={qr.id} className="flex items-center justify-between p-4 border rounded-lg">
-                    <div className="flex items-center space-x-4">
-                      <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                        <span className="text-sm font-semibold text-blue-600">#{index + 1}</span>
-                      </div>
-                      <div>
-                        <h3 className="font-semibold">{qr.name}</h3>
-                        <p className="text-sm text-gray-600">{qr.url}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-4">
-                      <div className="text-right">
-                        <div className="font-semibold">{qr.analytics.totalClicks}</div>
-                        <div className="text-sm text-gray-600">cliques</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-semibold">{qr.analytics.uniqueClicks}</div>
-                        <div className="text-sm text-gray-600">únicos</div>
-                      </div>
-                      <Badge variant="secondary">
-                        {qr.isDynamic ? 'Dinâmico' : 'Estático'}
-                      </Badge>
-                    </div>
-                  </div>
-                ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Recent Activity */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Atividade Recente</CardTitle>
-          <CardDescription>
-            Últimos QR codes criados e acessados
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {qrCodes.length === 0 ? (
-            <div className="text-center py-8">
-              <Calendar className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-600">Nenhuma atividade recente</p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {qrCodes
-                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-                .slice(0, 5)
-                .map((qr) => (
-                  <div key={qr.id} className="flex items-center justify-between p-4 border rounded-lg">
-                    <div className="flex items-center space-x-4">
-                      <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center">
-                        <QrCode className="h-5 w-5 text-gray-400" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold">{qr.name}</h3>
-                        <p className="text-sm text-gray-600">
-                          Criado em {qr.createdAt.toLocaleDateString('pt-BR')}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center space-x-4">
-                      <div className="text-right">
-                        <div className="font-semibold">{qr.analytics.totalClicks}</div>
-                        <div className="text-sm text-gray-600">cliques</div>
-                      </div>
-                      {qr.analytics.lastClicked && (
-                        <div className="text-right">
-                          <div className="text-sm text-gray-600">Último acesso</div>
-                          <div className="text-sm font-medium">
-                            {qr.analytics.lastClicked.toLocaleDateString('pt-BR')}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Performance Insights */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Insights de Performance</CardTitle>
-          <CardDescription>
-            Análises e recomendações para melhorar seus QR codes
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {qrCodes.length === 0 ? (
-            <div className="text-center py-8">
-              <TrendingUp className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-600">Crie seu primeiro QR code para ver insights</p>
-            </div>
-          ) : (
-            <>
-              {mostClickedQR && mostClickedQR.analytics.totalClicks > 0 && (
-                <div className="p-4 bg-green-50 rounded-lg">
-                  <h4 className="font-semibold text-green-800 mb-2">🎉 QR Code de Sucesso</h4>
-                  <p className="text-green-700 text-sm">
-                    &ldquo;{mostClickedQR.name}&rdquo; é seu QR code mais acessado com {mostClickedQR.analytics.totalClicks} cliques.
-                    Considere criar mais QR codes similares!
-                  </p>
-                </div>
-              )}
-
-              {qrCodes.filter(qr => qr.analytics.totalClicks === 0).length > 0 && (
-                <div className="p-4 bg-yellow-50 rounded-lg">
-                  <h4 className="font-semibold text-yellow-800 mb-2">⚠️ QR Codes Inativos</h4>
-                  <p className="text-yellow-700 text-sm">
-                    Você tem {qrCodes.filter(qr => qr.analytics.totalClicks === 0).length} QR codes sem cliques.
-                    Considere compartilhá-los mais ativamente!
-                  </p>
-                </div>
-              )}
-
-              {recentQRCodes.length > 0 && (
-                <div className="p-4 bg-blue-50 rounded-lg">
-                  <h4 className="font-semibold text-blue-800 mb-2">📈 Crescimento</h4>
-                  <p className="text-blue-700 text-sm">
-                    Você criou {recentQRCodes.length} QR codes nos últimos 30 dias.
-                    Continue assim para expandir sua presença digital!
-                  </p>
-                </div>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-    </div>
-  );
-} 
+			{failed ? (
+				<p className="text-gray-700">Não deu para carregar agora. Tente de novo.</p>
+			) : null}
+			{!data && !failed ? (
+				<div className="flex min-h-[300px] items-center justify-center">
+					<LoadingSpinner size="lg" />
+				</div>
+			) : null}
+			{data ? (
+				<>
+					<div className="grid gap-4 sm:grid-cols-3">
+						<Stat title="Leituras" value={number(data.scans)} />
+						<Stat
+							title="Visitantes"
+							value={number(data.visitors)}
+							note="contados por código"
+						/>
+						<Stat
+							title="Comparado ao período anterior"
+							value={
+								data.change === null
+									? "Sem comparação"
+									: `${data.change > 0 ? "+" : ""}${data.change}%`
+							}
+							note={data.change === null ? "não houve leitura antes" : undefined}
+						/>
+					</div>
+					<Card>
+						<CardHeader>
+							<CardTitle>Leituras por dia</CardTitle>
+						</CardHeader>
+						<CardContent>
+							<DailyChart days={data.days} />
+						</CardContent>
+					</Card>
+					{data.scans > 0 ? (
+						<div className="grid gap-4 lg:grid-cols-3">
+							<Ranking title="Códigos" rows={data.codes} />
+							<Ranking title="Aparelhos" rows={data.devices} />
+							<Ranking
+								title="Países"
+								rows={data.countries.map((row) => ({
+									...row,
+									label: countryName(row.label),
+								}))}
+							/>
+						</div>
+					) : null}
+				</>
+			) : null}
+		</div>
+	)
+}

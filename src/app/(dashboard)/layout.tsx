@@ -1,91 +1,75 @@
-'use client';
+"use client"
 
-import { useAuth } from '@/contexts/AuthContext';
-import { Button } from '@/components/ui/button';
-import { QrCode, BarChart3, Settings, LogOut } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
-import { LoadingOverlay } from '@/components/ui/loading';
+import type { ReactNode } from "react"
+import { BarChart3, LogOut, QrCode, Settings } from "lucide-react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { toast } from "sonner"
 
-export default function DashboardLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const { user, logout } = useAuth();
-  const router = useRouter();
+import { Button } from "@/components/ui/button"
+import { LoadingOverlay } from "@/components/ui/loading"
+import { useAuth } from "@/contexts/AuthContext"
+import { cn } from "@/lib/utils"
 
-  const handleLogout = async () => {
-    try {
-      await logout();
-      toast.success('Logout realizado com sucesso!');
-      router.push('/');
-    } catch {
-      toast.error('Erro ao fazer logout');
-    }
-  };
+const LINKS = [
+	{ href: "/dashboard", label: "Códigos", icon: QrCode },
+	{ href: "/dashboard/analytics", label: "Leituras", icon: BarChart3 },
+	{ href: "/dashboard/settings", label: "Configurações", icon: Settings },
+]
 
-  if (!user) {
-    return <LoadingOverlay text="Carregando dashboard..." />;
-  }
+export default function DashboardLayout({ children }: { children: ReactNode }) {
+	const { user, logout } = useAuth()
+	const pathname = usePathname()
 
-  return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b">
-        <div className="flex items-center justify-between px-6 py-4">
-          <div className="flex items-center space-x-2">
-            <QrCode className="h-8 w-8 text-blue-600" />
-            <span className="text-xl font-bold text-gray-900">QRWise</span>
-          </div>
-          
-          <div className="flex items-center space-x-4">
-            <div className="text-sm text-gray-600">
-              <span className="font-medium">{user.displayName || 'Usuário'}</span>
-              <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs">
-                {user.plan}
-              </span>
-            </div>
-            <Button variant="ghost" size="sm" onClick={handleLogout}>
-              <LogOut className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      </header>
+	if (!user) return <LoadingOverlay text="Carregando..." />
 
-      <div className="flex">
-        {/* Sidebar */}
-        <aside className="w-64 bg-white border-r min-h-screen">
-          <nav className="p-4 space-y-2">
-            <Link href="/dashboard">
-              <Button variant="ghost" className="w-full justify-start">
-                <QrCode className="mr-2 h-4 w-4" />
-                Meus QR Codes
-              </Button>
-            </Link>
-            
-            <Link href="/dashboard/analytics">
-              <Button variant="ghost" className="w-full justify-start">
-                <BarChart3 className="mr-2 h-4 w-4" />
-                Analytics
-              </Button>
-            </Link>
-            
-            <Link href="/dashboard/settings">
-              <Button variant="ghost" className="w-full justify-start">
-                <Settings className="mr-2 h-4 w-4" />
-                Configurações
-              </Button>
-            </Link>
-          </nav>
-        </aside>
-
-        {/* Main Content */}
-        <main className="flex-1 p-6">
-          {children}
-        </main>
-      </div>
-    </div>
-  );
-} 
+	return (
+		<div className="min-h-screen bg-gray-50 md:grid md:grid-cols-[14rem_1fr] md:grid-rows-[auto_1fr]">
+			<header className="flex items-center justify-between border-b bg-white px-4 py-3 md:col-span-2 md:px-6">
+				<Link
+					href="/dashboard"
+					className="flex items-center gap-2 font-bold text-gray-900 text-xl"
+				>
+					<QrCode className="h-7 w-7 text-blue-700" />
+					QRWise
+				</Link>
+				<div className="flex items-center gap-2 text-gray-700 text-sm">
+					<span className="max-w-32 truncate">{user.displayName}</span>
+					<Button
+						variant="ghost"
+						size="sm"
+						aria-label="Sair"
+						onClick={() => logout().catch(() => toast.error("Não deu para sair agora."))}
+					>
+						<LogOut className="h-4 w-4" />
+					</Button>
+				</div>
+			</header>
+			<nav
+				aria-label="Principal"
+				className="flex gap-1 border-b bg-white p-2 md:flex-col md:border-r md:border-b-0 md:p-4"
+			>
+				{LINKS.map(({ href, label, icon: Icon }) => {
+					const active =
+						href === pathname ||
+						(href === "/dashboard" && pathname.startsWith("/qr-codes"))
+					return (
+						<Link
+							key={href}
+							href={href}
+							aria-current={active ? "page" : undefined}
+							className={cn(
+								"flex flex-1 items-center justify-center gap-2 rounded-md px-2 py-2 font-medium text-gray-700 text-sm hover:bg-gray-100 md:flex-none md:justify-start md:px-3",
+								active && "bg-blue-50 text-blue-800",
+							)}
+						>
+							<Icon className="hidden h-4 w-4 sm:block" />
+							{label}
+						</Link>
+					)
+				})}
+			</nav>
+			<main className="min-w-0 p-4 md:p-6">{children}</main>
+		</div>
+	)
+}
