@@ -89,6 +89,7 @@ async function main() {
 					8 + Math.floor(Math.random() * 13),
 					Math.floor(Math.random() * 60),
 				)
+				if (quando > new Date()) continue
 				cliques.push({
 					qrCodeId: codigo.id,
 					visitorHash: createHash("sha256")
