@@ -116,6 +116,31 @@ describe("analytics", () => {
 	})
 })
 
+describe("sample data", () => {
+	it("moves old scans to today once, even with visitors arriving together", async () => {
+		const user = await newUser()
+		const code = await service.createCode(db, user, menu)
+		await scan(code.id, "2026-03-01T15:00:00Z", "a")
+		await scan(code.id, "2026-02-28T15:00:00Z", "b")
+		const other = await service.createCode(db, await newUser(), menu)
+		await scan(other.id, "2026-03-01T15:00:00Z", "z")
+		const now = new Date("2026-03-20T18:00:00Z")
+
+		const moved = await Promise.all([
+			service.refreshSample(db, `${user}@example.com`, now),
+			service.refreshSample(db, `${user}@example.com`, now),
+		])
+
+		expect(moved.sort()).toEqual([0, 19])
+		const found = await service.findCode(db, user, code.id)
+		expect(found?.analytics.lastClicked?.toISOString()).toBe("2026-03-20T15:00:00.000Z")
+		const untouched = await db.query.qrCodeClicks.findFirst({
+			where: (click, { eq }) => eq(click.qrCodeId, other.id),
+		})
+		expect(untouched?.clickedAt.toISOString()).toBe("2026-03-01T15:00:00.000Z")
+	})
+})
+
 describe("redirect", () => {
 	const pending: (() => Promise<void>)[] = []
 
